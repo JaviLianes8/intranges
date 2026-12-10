@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def installed(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    work = tmp_path_factory.mktemp("e2e")
+    work = tmp_path_factory.mktemp("e2e install")
     supplied = os.environ.get("INTRANGES_WHEEL")
     if supplied:
         wheel = Path(supplied)
@@ -113,5 +113,5 @@ def test_installed_package_imports_outside_the_tree(installed: Path, tmp_path: P
         check=True,
         timeout=30,
     )
-    location, value = out.stdout.split()
+    location, value = out.stdout.splitlines()
     assert "site-packages" in location and value == "1-2"
