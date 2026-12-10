@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from . import _spans as sp
-from ._dialect import DEFAULT, Dialect
+from ._dialect import DEFAULT, Dialect, checked_dialect
 from ._errors import RangeError, RangeOrderError, RangeOverlapError, RangeSizeError
 from ._intranges import IntRanges
 from ._tokens import Piece, scan
@@ -15,7 +15,7 @@ DEFAULT_MAX_SIZE = 10_000_000
 """Default cap on the number of values :func:`parse` will put in a list."""
 
 DEFAULT_MAX_SPANS = 1_000_000
-"""Default cap on the number of separate spans a strided input may create."""
+"""Default cap on spans produced before merging."""
 
 OverlapPolicy = Literal["merge", "reject"]
 OrderPolicy = Literal["allow", "reject"]
@@ -65,7 +65,7 @@ def parse(
     [0, 3, 6, 9]
     """
     max_size = limit(max_size, "max_size")
-    chosen = dialect.with_separators(range_sep, list_sep)
+    chosen = checked_dialect(dialect).with_separators(range_sep, list_sep)
     pieces = scan(text, chosen, lower, upper)
     total = 0
     for piece in pieces:
@@ -101,8 +101,8 @@ def parse_ranges(
             raises :class:`RangeOverlapError` naming the later of the two tokens.
         on_unsorted: ``"allow"`` accepts tokens in any order; ``"reject"`` raises
             :class:`RangeOrderError` when a token starts below the previous token.
-        max_spans: Cap on separate spans created by strides such as ``"0-10:2"``;
-            ``None`` lifts it.
+        max_spans: Cap on spans produced before merging. A repeated token counts
+            again, and a stride may produce several spans. ``None`` lifts the cap.
         Other options are those of :func:`parse`.
 
     >>> parse_ranges("5,1-3,2").spans
@@ -113,7 +113,7 @@ def parse_ranges(
         raise ValueError("on_overlap must be 'merge' or 'reject'")
     if on_unsorted not in ("allow", "reject"):
         raise ValueError("on_unsorted must be 'allow' or 'reject'")
-    chosen = dialect.with_separators(range_sep, list_sep)
+    chosen = checked_dialect(dialect).with_separators(range_sep, list_sep)
     pieces = scan(text, chosen, lower, upper)
     total = 0
     for index, piece in enumerate(pieces):
@@ -188,6 +188,6 @@ def normalize(
     >>> normalize("8, 1-3, 2, 4")
     '1-4,8'
     """
-    chosen = dialect.with_separators(range_sep, list_sep)
+    chosen = checked_dialect(dialect).with_separators(range_sep, list_sep)
     ranges = parse_ranges(text, dialect=chosen, lower=lower, upper=upper)
     return ranges.format(output if output is not None else chosen, width=width)

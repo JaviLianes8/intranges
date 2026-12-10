@@ -98,6 +98,12 @@ class Dialect:
         )
 
 
+def checked_dialect(value: Dialect) -> Dialect:
+    if not issubclass(type(value), Dialect):
+        raise TypeError("dialect must be a Dialect")
+    return value
+
+
 DEFAULT = Dialect()
 """Signed integers, ``-`` ranges, ``,`` lists, open ends when ``upper`` is given."""
 

@@ -7,13 +7,14 @@ import re
 import sys
 from collections.abc import Iterable, Sequence
 from itertools import islice
-from typing import NoReturn
+from typing import NoReturn, Protocol
 
 from . import __version__
 from ._compact import compact
 from ._dialect import DIALECTS, Dialect
 from ._errors import RangeBoundsError, RangeError, RangeSizeError
 from ._intranges import IntRanges
+from ._output import ClosedStdout, write_stdout
 from ._parse import DEFAULT_MAX_SIZE, parse, parse_ranges
 from ._validation import decimal
 
@@ -34,7 +35,19 @@ exit codes: 0 success, 1 error (message on stderr), 2 a "contains" value is abse
 """
 
 
+class _Writer(Protocol):
+    def write(self, text: str, /) -> object: ...
+
+
 class _Parser(argparse.ArgumentParser):
+    def _print_message(self, message: str | None, file: _Writer | None = None) -> None:
+        if not message:
+            return
+        if file is sys.stdout:
+            write_stdout(message)
+        else:
+            (sys.stderr if file is None else file).write(message)
+
     def error(self, message: str) -> NoReturn:
         self.print_usage(sys.stderr)
         self.exit(1, "intranges: error: invalid arguments (invalid choice or missing value)\n")
@@ -102,13 +115,12 @@ def _emit(values: Iterable[int], delimiter: str) -> None:
     stream = iter(values)
     lead = ""
     while chunk := list(islice(stream, 4096)):
-        sys.stdout.write(lead + delimiter.join(map(str, chunk)))
+        write_stdout(lead + delimiter.join(map(str, chunk)))
         lead = delimiter
-    sys.stdout.write("\n")
+    write_stdout("\n")
 
 
 def _run(args: argparse.Namespace) -> int:
-    out = sys.stdout
     if args.command == "expand":
         cap = args.max_size or None
         if args.unique:
@@ -136,32 +148,37 @@ def _run(args: argparse.Namespace) -> int:
                 args.upper is not None and value > args.upper
             ):
                 raise RangeBoundsError("value is outside --lower/--upper")
-        out.write(compact(ints, dialect=_dialect(args), width=args.width) + "\n")
+        write_stdout(compact(ints, dialect=_dialect(args), width=args.width) + "\n")
     elif args.command in ("normalize", "normalise"):
         target = DIALECTS[args.to] if args.to else _dialect(args)
-        out.write(_ranges(args).format(target, width=args.width) + "\n")
+        write_stdout(_ranges(args).format(target, width=args.width) + "\n")
     elif args.command == "count":
-        out.write(f"{_ranges(args).count}\n")
+        write_stdout(f"{_ranges(args).count}\n")
     elif args.command == "contains":
         ranges = _ranges(args)
         found = [value in ranges for value in args.values]
         for value, hit in zip(args.values, found, strict=True):
-            out.write(f"{value} {'yes' if hit else 'no'}\n")
+            write_stdout(f"{value} {'yes' if hit else 'no'}\n")
         return 0 if all(found) else 2
     else:
         if args.lower is None or args.upper is None:
             raise ValueError("complement needs --lower and --upper")
         complement = _ranges(args).complement(args.lower, args.upper)
-        out.write(complement.format(_dialect(args)) + "\n")
+        write_stdout(complement.format(_dialect(args)) + "\n")
     return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI and return its exit code."""
-    args = build_parser().parse_args(argv)
     try:
+        try:
+            args = build_parser().parse_args(argv)
+        except SystemExit as exc:
+            if exc.code == 0:
+                write_stdout()
+            raise
         result = _run(args)
-        sys.stdout.flush()
+        write_stdout()
         return result
     except RangeError as exc:
         print(f"intranges: error: {exc}", file=sys.stderr)
@@ -169,7 +186,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as exc:
         print(f"intranges: error: {exc}", file=sys.stderr)
         return 1
-    except BrokenPipeError:
+    except ClosedStdout:
         sys.stdout = None
         return 1
 

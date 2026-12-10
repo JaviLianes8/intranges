@@ -55,7 +55,8 @@ normalize("8, 1-3, 2, 4")  # "1-4,8"
 
 `IntRanges` is an immutable `collections.abc.Set[int]`: `in`, iteration (ascending and
 `reversed`), `len`, `|`, `&`, `-`, `^`, subset tests, `first`, `last`, `complement`,
-hashing and pickling all work on spans.
+hashing and pickling all work on spans. Use `r.count` for the exact size: Python
+raises `OverflowError` if `len(r)` would exceed `sys.maxsize`.
 
 ### Dialects
 

@@ -6,7 +6,7 @@ import inspect
 import random
 import sys
 from collections.abc import Callable
-from typing import get_type_hints
+from typing import cast, get_type_hints
 
 import pytest
 
@@ -89,6 +89,40 @@ def test_caps_and_width_are_validated_on_empty_input() -> None:
         with pytest.raises(ValueError):
             ir.compact([], width=width)
     assert len(ir.compact([1], width=10000)) == 10000
+
+
+def test_dialect_type_is_checked_without_reading_attributes() -> None:
+    class NotDialect:
+        def __getattribute__(self, _name: str) -> object:
+            raise AssertionError("an invalid dialect was read")
+
+    bad = cast(ir.Dialect, NotDialect())
+    calls = (
+        lambda: ir.compact([], dialect=bad),
+        lambda: ir.parse("", dialect=bad),
+        lambda: ir.parse_ranges("", dialect=bad),
+        lambda: ir.count("", dialect=bad),
+        lambda: ir.normalize("", dialect=bad),
+        lambda: ir.normalize("", output=bad),
+        lambda: ir.IntRanges.parse("", dialect=bad),
+        lambda: ir.IntRanges().format(bad),
+    )
+    for call in calls:
+        with pytest.raises(TypeError, match="dialect must be a Dialect"):
+            call()
+
+
+def test_size_is_exact_above_the_len_limit() -> None:
+    values = ir.IntRanges.from_spans([(0, sys.maxsize)])
+    assert values.count == sys.maxsize + 1
+    with pytest.raises(OverflowError):
+        len(values)
+
+
+def test_span_cap_counts_repeated_tokens_before_merging() -> None:
+    with pytest.raises(ir.RangeSizeError, match="max_spans"):
+        ir.parse_ranges("1,1", max_spans=1)
+    assert ir.parse_ranges("1,1", max_spans=2).spans == ((1, 1),)
 
 
 def test_wrong_types_are_rejected_without_repr() -> None:

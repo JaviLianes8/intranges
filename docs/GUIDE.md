@@ -79,7 +79,8 @@ parse("1..9by4;20", dialect=dots)  # [1, 5, 9, 20]
 | `normalize`     | `str`       | canonical               | one pair per span          |
 
 Strides create one span per selected group, so `parse_ranges` caps them with
-`max_spans` (default 1,000,000).
+`max_spans` (default 1,000,000). It counts spans before merging, so a repeated
+token counts again even if it adds no new values.
 
 ## Policies
 

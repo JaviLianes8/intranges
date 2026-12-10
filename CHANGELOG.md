@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format follows
 
 - `IntRanges.parse` has explicitly typed keyword options and preserves subclasses.
   Stored spans cannot be reassigned, deleted or replaced by repeated initialization.
+- Parsing and formatting reject objects that are not `Dialect` instances with
+  `TypeError`, including for empty input.
 - Parser, formatting, option and CLI errors omit input values. Diagnostic attributes
   still retain the full input; explicit `pointer()` output is limited to 160 input
   characters and 160 carets. CLI errors no longer print this diagnostic.

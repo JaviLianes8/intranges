@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from . import _spans as sp
-from ._dialect import DEFAULT, Dialect
+from ._dialect import DEFAULT, Dialect, checked_dialect
 from ._errors import RangeBoundsError, RangeSizeError
 from ._validation import limit
 
@@ -18,6 +18,7 @@ def _number(value: int, width: int | None) -> str:
 
 def format_spans(spans: sp.Spans, dialect: Dialect, width: int | None) -> str:
     """Write canonical spans in ``dialect``; ``width`` zero-pads every number."""
+    dialect = checked_dialect(dialect)
     width = limit(width, "width")
     if width is not None and not 1 <= width <= 10000:
         raise ValueError("width must be between 1 and 10000")
@@ -72,5 +73,5 @@ def compact(
     """
     from ._intranges import _spans_of
 
-    chosen = dialect.with_separators(range_sep, list_sep)
+    chosen = checked_dialect(dialect).with_separators(range_sep, list_sep)
     return format_spans(_spans_of(values), chosen, width)
