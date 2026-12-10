@@ -45,6 +45,11 @@ class Piece(NamedTuple):
             yield (low, min(low + self.used - 1, self.end))
 
 
+def _before_separator(escaped: str, separator: str) -> str:
+    # Stop at the first literal separator so padding cannot consume part of it.
+    return rf"(?:(?!{escaped})\s)*" if separator[0].isspace() else r"\s*"
+
+
 @lru_cache(maxsize=128)
 def _pattern(dialect: Dialect) -> re.Pattern[str]:
     num = r"-?\d+" if dialect.negatives else r"\d+"
@@ -52,9 +57,12 @@ def _pattern(dialect: Dialect) -> re.Pattern[str]:
         num = rf"(?:{num}|{re.escape(dialect.last_alias)})"
     stride = ""
     if dialect.stride:
-        stride = rf"(?:\s*{re.escape(dialect.stride)}\s*(?P<step>\d+)(?:\s*/\s*(?P<grp>\d+))?)?"
+        marker = re.escape(dialect.stride)
+        lead = _before_separator(marker, dialect.stride)
+        stride = rf"(?:{lead}{marker}\s*(?P<step>\d+)(?:\s*/\s*(?P<grp>\d+))?)?"
     sep = re.escape(dialect.range_sep)
-    return re.compile(rf"(?P<lo>{num})?(?:\s*(?P<sep>{sep})\s*(?P<hi>{num})?)?{stride}")
+    lead = _before_separator(sep, dialect.range_sep)
+    return re.compile(rf"(?P<lo>{num})?(?:{lead}(?P<sep>{sep})(?:\s*(?P<hi>{num}))?)?{stride}")
 
 
 def _strip_frame(text: str, dialect: Dialect) -> tuple[str, int]:
