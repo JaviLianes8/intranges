@@ -94,8 +94,12 @@ Strides create one span per selected group, so `parse_ranges` caps them with
 
 `compact` and `IntRanges.format` write the canonical string: ascending, merged, with a
 run of two or more consecutive values written as `low-high` and single values alone.
-For any finite set of ints, `parse_ranges(compact(values)) == IntRanges(values)` and
-`normalize(compact(values)) == compact(values)`.
+With the default dialect and no padding, if each integer has at most 600 decimal
+digits and the canonical form fits the parser's span cap,
+`parse_ranges(compact(values)) == IntRanges(values)` and
+`normalize(compact(values)) == compact(values)`. If you change dialects, use the same
+grammar on both sides and respect its bounds. Padding is for display: it still has
+to fit the 600-digit parser limit, and normalization drops the padding.
 
 ## Errors
 

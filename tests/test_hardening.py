@@ -61,6 +61,18 @@ def test_decimal_limit_is_independent_of_python_setting() -> None:
             set_limit(old)
 
 
+def test_padding_and_span_caps_bound_round_trips() -> None:
+    padded = ir.compact([1], width=600)
+    assert ir.parse_ranges(padded).spans == ((1, 1),)
+    assert ir.normalize(padded) == "1"
+    with pytest.raises(ir.RangeSyntaxError, match="600 digits"):
+        ir.parse_ranges(ir.compact([1], width=601))
+    compacted = ir.compact([1, 3])
+    with pytest.raises(ir.RangeSizeError, match="max_spans"):
+        ir.parse_ranges(compacted, max_spans=1)
+    assert ir.parse_ranges(compacted, max_spans=2).spans == ((1, 1), (3, 3))
+
+
 def test_caps_and_width_are_validated_on_empty_input() -> None:
     for bad in (-1, -(10**5000)):
         with pytest.raises(ValueError, match="non-negative"):
