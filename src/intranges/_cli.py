@@ -7,14 +7,16 @@ import re
 import sys
 from collections.abc import Iterable, Sequence
 from itertools import islice
-from typing import NoReturn
+from typing import NoReturn, Protocol
 
 from . import __version__
 from ._compact import compact
 from ._dialect import DIALECTS, Dialect
 from ._errors import RangeBoundsError, RangeError, RangeSizeError
 from ._intranges import IntRanges
+from ._output import ClosedStdout, write_stdout
 from ._parse import DEFAULT_MAX_SIZE, parse, parse_ranges
+from ._validation import decimal
 
 EXAMPLES = """\
 examples:
@@ -33,18 +35,30 @@ exit codes: 0 success, 1 error (message on stderr), 2 a "contains" value is abse
 """
 
 
+class _Writer(Protocol):
+    def write(self, text: str, /) -> object: ...
+
+
 class _Parser(argparse.ArgumentParser):
+    def _print_message(self, message: str | None, file: _Writer | None = None) -> None:
+        if not message:
+            return
+        if file is sys.stdout:
+            write_stdout(message)
+        else:
+            (sys.stderr if file is None else file).write(message)
+
     def error(self, message: str) -> NoReturn:
         self.print_usage(sys.stderr)
-        self.exit(1, f"{self.prog}: error: {message}\n")
+        self.exit(1, "intranges: error: invalid arguments (invalid choice or missing value)\n")
 
 
 def _common(sub: argparse.ArgumentParser, text: bool = True) -> None:
     if text:
         sub.add_argument("text", help='range string, or "-" to read it from stdin')
     sub.add_argument("--dialect", choices=sorted(DIALECTS), default="default")
-    sub.add_argument("--lower", type=int, help="smallest allowed value")
-    sub.add_argument("--upper", type=int, help='largest allowed value; end of "5-" and N')
+    sub.add_argument("--lower", type=decimal, help="smallest allowed value")
+    sub.add_argument("--upper", type=decimal, help='largest allowed value; end of "5-" and N')
     sub.add_argument("--range-sep", help="override the range separator")
     sub.add_argument("--list-sep", help="override the list separator")
 
@@ -63,20 +77,22 @@ def build_parser() -> argparse.ArgumentParser:
     _common(sub)
     sub.add_argument("-d", "--delimiter", default="\n", help="output separator (newline)")
     sub.add_argument("--unique", action="store_true", help="sorted, without repeats")
-    sub.add_argument("--max-size", type=int, default=DEFAULT_MAX_SIZE, help="value cap; 0 lifts it")
+    sub.add_argument(
+        "--max-size", type=decimal, default=DEFAULT_MAX_SIZE, help="value cap; 0 lifts it"
+    )
     sub = subs.add_parser("compress", help="turn integers into a canonical range string")
     _common(sub, text=False)
     sub.add_argument("values", nargs="*", help="integers; read from stdin when omitted")
-    sub.add_argument("--width", type=int, help="zero-pad numbers to this width")
+    sub.add_argument("--width", type=decimal, help="zero-pad numbers to this width")
     sub = subs.add_parser("normalize", aliases=["normalise"], help="canonical form")
     _common(sub)
     sub.add_argument("--to", choices=sorted(DIALECTS), help="output dialect")
-    sub.add_argument("--width", type=int, help="zero-pad numbers to this width")
+    sub.add_argument("--width", type=decimal, help="zero-pad numbers to this width")
     sub = subs.add_parser("count", help="number of distinct values")
     _common(sub)
     sub = subs.add_parser("contains", help="test membership; exit 2 if any is absent")
     _common(sub)
-    sub.add_argument("values", nargs="+", type=int, help="integers to test")
+    sub.add_argument("values", nargs="+", type=decimal, help="integers to test")
     sub = subs.add_parser("complement", help="values within --lower..--upper not listed")
     _common(sub)
     return parser
@@ -99,19 +115,18 @@ def _emit(values: Iterable[int], delimiter: str) -> None:
     stream = iter(values)
     lead = ""
     while chunk := list(islice(stream, 4096)):
-        sys.stdout.write(lead + delimiter.join(map(str, chunk)))
+        write_stdout(lead + delimiter.join(map(str, chunk)))
         lead = delimiter
-    sys.stdout.write("\n")
+    write_stdout("\n")
 
 
 def _run(args: argparse.Namespace) -> int:
-    out = sys.stdout
     if args.command == "expand":
         cap = args.max_size or None
         if args.unique:
             ranges = _ranges(args)
             if cap is not None and ranges.count > cap:
-                raise RangeSizeError(f"expansion exceeds max_size={cap}")
+                raise RangeSizeError("expansion exceeds max_size")
             values: Sequence[int] | IntRanges = ranges
         else:
             values = parse(
@@ -125,49 +140,55 @@ def _run(args: argparse.Namespace) -> int:
     elif args.command == "compress":
         raw = args.values or [t for t in re.split(r"[\s,]+", sys.stdin.read()) if t]
         try:
-            ints = [int(token) for token in raw]
-        except ValueError as exc:
-            raise ValueError(f"not an integer: {exc}") from None
+            ints = [decimal(token) for token in raw]
+        except ValueError:
+            raise ValueError("not an integer or integer exceeds 600 digits") from None
         for value in ints:
             if (args.lower is not None and value < args.lower) or (
                 args.upper is not None and value > args.upper
             ):
-                raise RangeBoundsError(f"{value} is outside --lower/--upper")
-        out.write(compact(ints, dialect=_dialect(args), width=args.width) + "\n")
+                raise RangeBoundsError("value is outside --lower/--upper")
+        write_stdout(compact(ints, dialect=_dialect(args), width=args.width) + "\n")
     elif args.command in ("normalize", "normalise"):
         target = DIALECTS[args.to] if args.to else _dialect(args)
-        out.write(_ranges(args).format(target, width=args.width) + "\n")
+        write_stdout(_ranges(args).format(target, width=args.width) + "\n")
     elif args.command == "count":
-        out.write(f"{_ranges(args).count}\n")
+        write_stdout(f"{_ranges(args).count}\n")
     elif args.command == "contains":
         ranges = _ranges(args)
         found = [value in ranges for value in args.values]
         for value, hit in zip(args.values, found, strict=True):
-            out.write(f"{value} {'yes' if hit else 'no'}\n")
+            write_stdout(f"{value} {'yes' if hit else 'no'}\n")
         return 0 if all(found) else 2
     else:
         if args.lower is None or args.upper is None:
             raise ValueError("complement needs --lower and --upper")
         complement = _ranges(args).complement(args.lower, args.upper)
-        out.write(complement.format(_dialect(args)) + "\n")
+        write_stdout(complement.format(_dialect(args)) + "\n")
     return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI and return its exit code."""
-    args = build_parser().parse_args(argv)
     try:
-        return _run(args)
+        try:
+            args = build_parser().parse_args(argv)
+        except SystemExit as exc:
+            if exc.code == 0:
+                write_stdout()
+            raise
+        result = _run(args)
+        write_stdout()
+        return result
     except RangeError as exc:
         print(f"intranges: error: {exc}", file=sys.stderr)
-        if exc.pointer():
-            print(exc.pointer(), file=sys.stderr)
         return 1
     except ValueError as exc:
         print(f"intranges: error: {exc}", file=sys.stderr)
         return 1
-    except BrokenPipeError:
-        return 0
+    except ClosedStdout:
+        sys.stdout = None
+        return 1
 
 
 if __name__ == "__main__":  # pragma: no cover

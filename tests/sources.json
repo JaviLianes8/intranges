@@ -1,0 +1,47 @@
+[
+  {
+    "name": "rfc9110.txt",
+    "url": "https://www.rfc-editor.org/rfc/rfc9110.txt",
+    "fetched": "2026-12-10",
+    "revision": "content pinned by SHA-256",
+    "size": 502941,
+    "sha256": "21c1cdce6ab0e5509b04d84a28000836c7a087cf786efe6f04877ebfff47232a",
+    "licence": "RFC 9110, June 2022; IETF Trust legal provisions"
+  },
+  {
+    "name": "kernel.html",
+    "url": "https://docs.kernel.org/admin-guide/kernel-parameters.html",
+    "fetched": "2026-12-10",
+    "revision": "content pinned by SHA-256",
+    "size": 486355,
+    "sha256": "174d309da3b5cd201316f3d65b83758ab83203b3dc10298c799209c85be36909",
+    "licence": "Linux documentation, GPL-2.0"
+  },
+  {
+    "name": "slurm.html",
+    "url": "https://slurm.schedmd.com/job_array.html",
+    "fetched": "2026-12-10",
+    "revision": "content pinned by SHA-256",
+    "size": 18977,
+    "sha256": "b0d47c7a12fb059955357d5f6bec0e94eef32b95e7a155e7b69274ea94fe240c",
+    "licence": "SchedMD documentation, upstream copyright"
+  },
+  {
+    "name": "cups.html",
+    "url": "https://www.cups.org/doc/options.html",
+    "fetched": "2026-12-10",
+    "revision": "content pinned by SHA-256",
+    "size": 16818,
+    "sha256": "72e3f8a2c46fd8a604941df517095661de194f617c3694de856d6443ce6b7931",
+    "licence": "CUPS documentation, Apache-2.0"
+  },
+  {
+    "name": "taskset.txt",
+    "url": "https://raw.githubusercontent.com/util-linux/util-linux/master/schedutils/taskset.1.adoc",
+    "fetched": "2026-12-10",
+    "revision": "content pinned by SHA-256",
+    "size": 6345,
+    "sha256": "932d64756dd673930ce79fd3e4736874676138bb1d88be4e71f44acc7d9caad6",
+    "licence": "util-linux manual, GPL-2.0-or-later"
+  }
+]

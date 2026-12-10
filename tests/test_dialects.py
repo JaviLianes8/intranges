@@ -1,4 +1,4 @@
-"""Examples taken from the documents each dialect cites."""
+"""Handwritten contracts derived from the documented dialect grammars."""
 
 import pytest
 
@@ -97,6 +97,13 @@ def test_http_clamps_and_rejects_unsatisfiable() -> None:
         parse_ranges("-0", dialect=HTTP, upper=99)
     with pytest.raises(RangeSyntaxError):
         parse_ranges("-5", dialect=HTTP)
+
+
+def test_http_clamps_at_the_last_byte_but_rejects_later_starts() -> None:
+    assert parse_ranges("bytes=98-120", dialect=HTTP, upper=99).spans == ((98, 99),)
+    assert parse_ranges("bytes=99-120", dialect=HTTP, upper=99).spans == ((99, 99),)
+    with pytest.raises(RangeBoundsError):
+        parse_ranges("bytes=100-120", dialect=HTTP, upper=99)
 
 
 def test_http_format_writes_the_unit() -> None:
