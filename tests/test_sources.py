@@ -1,4 +1,4 @@
-"""Short source examples checked against specifications fetched on 2026-11-03."""
+"""Short source examples checked against specifications listed in sources.json."""
 
 from __future__ import annotations
 
